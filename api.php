@@ -2,7 +2,8 @@
 // GET  ?device=cart01[&ping=1&key=...&rssi=-60]
 //      -> ยอดรอบปัจจุบัน, สถานะบอร์ด, เวลาเริ่มรอบ, สรุป 10 รอบล่าสุด, 20 เหตุการณ์ล่าสุด (เปิดดูได้ทุกคน)
 // POST device, action=ball|reset, amount, key, source=cart|web
-//      -> บันทึกเหตุการณ์ (ต้องมี key ตรงกับ API_KEY ที่ตั้งใน Render)
+//      -> บันทึกเหตุการณ์ ข้อมูลจากรถต้องมี key ตรงกับ API_KEY ที่ตั้งใน Render
+//         ส่วนการจบรอบจากหน้าเว็บ (action=reset, source=web) กดได้โดยไม่ต้องใช้รหัส
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
 require __DIR__ . '/db.php';
@@ -58,12 +59,13 @@ if (!preg_match('/^[A-Za-z0-9_-]{1,32}$/', $device)) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-  if (!key_ok()) {
-    http_response_code(401); echo json_encode(['error' => 'bad key']); exit;
-  }
   $action = $_POST['action'] ?? '';
   $amount = (int)($_POST['amount'] ?? 0);
   $source = ($_POST['source'] ?? 'cart') === 'web' ? 'web' : 'cart';
+  $webReset = ($action === 'reset' && $source === 'web');
+  if (!$webReset && !key_ok()) {
+    http_response_code(401); echo json_encode(['error' => 'bad key']); exit;
+  }
   if ($source === 'cart') board_seen($pdo, $device, $_POST['rssi'] ?? null);
   if (!in_array($action, ['ball', 'reset'], true) || $amount < 0 || $amount > 1000) {
     http_response_code(400); echo json_encode(['error' => 'bad input']); exit;
