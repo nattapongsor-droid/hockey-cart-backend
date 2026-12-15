@@ -22,6 +22,9 @@
   .pill { display: inline-flex; align-items: center; gap: 6px; background: #fff; border-radius: 99px; padding: 7px 14px; font-size: 13px; color: var(--soft); }
   .pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--g3); }
   .pill.off .dot { background: #C9CCC6; }
+  .pill.warn .dot { background: #E8A23A; }
+  .status { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .status .pill { font-size: 12px; padding: 6px 12px; }
   h1 { font-weight: 500; font-size: 40px; line-height: 1.08; letter-spacing: -.02em; margin: 22px 0 10px; }
   h1 .gray { color: #9DA19B; display: block; }
   .lead { color: var(--soft); font-size: 15px; line-height: 1.55; margin: 0 0 22px; }
@@ -101,7 +104,10 @@
       <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="13" fill="#141714"/><path d="M8 18 L16 8 M16 8 L20 10" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none"/><circle cx="10" cy="19.5" r="3" fill="#4FC77A"/></svg>
       Hockey Cart
     </div>
-    <span class="pill off" id="live"><span class="dot"></span><span id="st">กำลังเชื่อมต่อ</span></span>
+    <div class="status">
+      <span class="pill off" id="live"><span class="dot"></span><span id="st">กำลังเชื่อมต่อ</span></span>
+      <span class="pill off" id="board"><span class="dot"></span><span id="boardSt">บอร์ด: รอข้อมูล</span></span>
+    </div>
   </div>
 
   <h1><span class="gray" id="hGray">รอบที่ – · กำลังเก็บ</span><span id="hMain">– ลูก</span></h1>
@@ -173,6 +179,23 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;
 const hm = t => t ? t.slice(11, 16) : '–';
 const dm = t => t ? Number(t.slice(8, 10)) + '/' + Number(t.slice(5, 7)) : '';
 
+// สถานะบอร์ด ESP32: เขียว = ติดต่อมาใน 30 วิ, ส้ม = เงียบไม่เกิน 5 นาที, เทา = ออฟไลน์
+function showBoard(b) {
+  const el = $('board');
+  el.classList.remove('off', 'warn');
+  if (!b) { el.classList.add('off'); $('boardSt').textContent = 'บอร์ด: ยังไม่เคยเชื่อมต่อ'; return; }
+  const sig = b.rssi == null ? '' : (b.rssi > -60 ? ' · สัญญาณดี' : b.rssi > -75 ? ' · สัญญาณพอใช้' : ' · สัญญาณอ่อน');
+  if (b.ago <= 30) {
+    $('boardSt').textContent = 'บอร์ดเชื่อมต่ออยู่' + sig;
+  } else if (b.ago <= 300) {
+    el.classList.add('warn');
+    $('boardSt').textContent = 'บอร์ดเงียบ ' + (b.ago < 60 ? b.ago + ' วิ' : Math.round(b.ago / 60) + ' นาที');
+  } else {
+    el.classList.add('off');
+    $('boardSt').textContent = 'บอร์ดออฟไลน์ · ล่าสุด ' + dm(b.last_seen) + ' ' + hm(b.last_seen);
+  }
+}
+
 // ตั้งค่าคอลัมน์เกจ: ระดับสีเขียว จุดดำ และตัวเลข
 function setGauge(id, ratio, valueHtml) {
   const g = $(id), r = Math.max(0, Math.min(1, ratio));
@@ -216,11 +239,14 @@ async function load() {
       (e.event === 'ball' ? `<span class="tag green">+${e.amount}</span>` : `<span class="tag red">รีเซ็ต</span>`) + `</div>`).join('')
       : '<div class="empty">ยังไม่มีข้อมูล</div>';
 
+    showBoard(d.board);
     $('live').classList.remove('off');
-    $('st').textContent = 'ออนไลน์ ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    $('st').textContent = 'เว็บออนไลน์ ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   } catch (err) {
     $('live').classList.add('off');
     $('st').textContent = 'กำลังเชื่อมต่อใหม่';
+    $('board').classList.add('off');
+    $('boardSt').textContent = 'บอร์ด: ไม่ทราบสถานะ';
   }
 }
 

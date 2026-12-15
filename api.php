@@ -1,6 +1,6 @@
 <?php
-// GET  ?device=cart01
-//      -> ยอดรอบปัจจุบัน, เวลาเริ่มรอบ, สรุป 10 รอบล่าสุด, 20 เหตุการณ์ล่าสุด (เปิดดูได้ทุกคน)
+// GET  ?device=cart01[&ping=1&key=...&rssi=-60]
+//      -> ยอดรอบปัจจุบัน, สถานะบอร์ด, เวลาเริ่มรอบ, สรุป 10 รอบล่าสุด, 20 เหตุการณ์ล่าสุด (เปิดดูได้ทุกคน)
 // POST device, action=ball|reset, amount, key, source=cart|web
 //      -> บันทึกเหตุการณ์ (ต้องมี key ตรงกับ API_KEY ที่ตั้งใน Render)
 header('Content-Type: application/json; charset=utf-8');
@@ -35,6 +35,18 @@ function sessions(PDO $pdo, string $device, int $limit = 10): array {
   return $rows;
 }
 
+// บันทึกว่าบอร์ดเพิ่งติดต่อมา
+function board_seen(PDO $pdo, string $device, $rssi): void {
+  $st = $pdo->prepare("INSERT INTO device_status (device_id, last_seen, rssi) VALUES (?, now(), ?)
+                       ON CONFLICT (device_id) DO UPDATE SET last_seen = now(), rssi = EXCLUDED.rssi");
+  $st->execute([$device, is_numeric($rssi) ? (int)$rssi : null]);
+}
+
+function key_ok(): bool {
+  $need = getenv('API_KEY');
+  return !$need || hash_equals($need, (string)($_REQUEST['key'] ?? ''));
+}
+
 function current_total(PDO $pdo, string $device): int {
   $s = sessions($pdo, $device, 1);
   return $s ? $s[0]['balls'] : 0;
@@ -46,13 +58,13 @@ if (!preg_match('/^[A-Za-z0-9_-]{1,32}$/', $device)) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-  $need = getenv('API_KEY');
-  if ($need && !hash_equals($need, (string)($_POST['key'] ?? ''))) {
+  if (!key_ok()) {
     http_response_code(401); echo json_encode(['error' => 'bad key']); exit;
   }
   $action = $_POST['action'] ?? '';
   $amount = (int)($_POST['amount'] ?? 0);
   $source = ($_POST['source'] ?? 'cart') === 'web' ? 'web' : 'cart';
+  if ($source === 'cart') board_seen($pdo, $device, $_POST['rssi'] ?? null);
   if (!in_array($action, ['ball', 'reset'], true) || $amount < 0 || $amount > 1000) {
     http_response_code(400); echo json_encode(['error' => 'bad input']); exit;
   }
@@ -64,6 +76,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   exit;
 }
 
+if (!empty($_GET['ping']) && key_ok()) board_seen($pdo, $device, $_GET['rssi'] ?? null);
+
+$bs = $pdo->prepare("SELECT to_char(last_seen AT TIME ZONE 'Asia/Bangkok', " . TF . ") AS last_seen,
+                            EXTRACT(EPOCH FROM (now() - last_seen))::int AS ago, rssi
+                     FROM device_status WHERE device_id = ?");
+$bs->execute([$device]);
+$board = $bs->fetch() ?: null;
+
 $st = $pdo->prepare("SELECT event, amount, source,
                             to_char(created_at AT TIME ZONE 'Asia/Bangkok', " . TF . ") AS created_at
                      FROM ball_events WHERE device_id = ? ORDER BY id DESC LIMIT 20");
@@ -74,5 +94,6 @@ echo json_encode([
   'total'   => $rounds ? $rounds[0]['balls'] : 0,
   'current' => $rounds[0] ?? null,
   'rounds'  => $rounds,
+  'board'   => $board,
   'recent'  => $st->fetchAll(),
 ], JSON_UNESCAPED_UNICODE);
