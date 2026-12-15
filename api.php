@@ -4,6 +4,8 @@
 // POST device, action=ball|reset, amount, key, source=cart|web
 //      -> บันทึกเหตุการณ์ ข้อมูลจากรถต้องมี key ตรงกับ API_KEY ที่ตั้งใน Render
 //         ส่วนการจบรอบจากหน้าเว็บ (action=reset, source=web) กดได้โดยไม่ต้องใช้รหัส
+// POST device, action=compact, source=web
+//      -> ล้างรายการเหตุการณ์: รวมลูกทีละลูกของแต่ละรอบให้เหลือรายการเดียว (ยอดแต่ละรอบไม่เปลี่ยน)
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
 require __DIR__ . '/db.php';
@@ -53,6 +55,33 @@ function current_total(PDO $pdo, string $device): int {
   return $s ? $s[0]['balls'] : 0;
 }
 
+// รวมรายการลูกของแต่ละรอบเป็นแถวเดียว โดยแก้ยอดในแถวแรกของรอบ แล้วลบแถวที่เหลือ
+// (คงลำดับ id และเวลาของแถวแรกไว้ การแบ่งรอบและสรุปรอบจึงไม่เปลี่ยน)
+function compact_events(PDO $pdo, string $device): int {
+  $pdo->beginTransaction();
+  $st = $pdo->prepare("WITH e AS (
+      SELECT id, event, amount,
+             SUM(CASE WHEN event = 'reset' THEN 1 ELSE 0 END) OVER (ORDER BY id) AS seg
+      FROM ball_events WHERE device_id = :d)
+    SELECT seg, MIN(id) AS keep_id, SUM(amount) AS total, COUNT(*) AS n
+    FROM e WHERE event = 'ball' GROUP BY seg HAVING COUNT(*) > 1");
+  $st->execute([':d' => $device]);
+  $removed = 0;
+  $upd = $pdo->prepare('UPDATE ball_events SET amount = ? WHERE id = ?');
+  $del = $pdo->prepare("DELETE FROM ball_events WHERE device_id = :d AND event = 'ball' AND id IN (
+      SELECT id FROM (
+        SELECT id, event, SUM(CASE WHEN event = 'reset' THEN 1 ELSE 0 END) OVER (ORDER BY id) AS seg
+        FROM ball_events WHERE device_id = :d2) x
+      WHERE x.event = 'ball' AND x.seg = :seg AND x.id <> :keep)");
+  foreach ($st->fetchAll() as $r) {
+    $upd->execute([(int)$r['total'], (int)$r['keep_id']]);
+    $del->execute([':d' => $device, ':d2' => $device, ':seg' => (int)$r['seg'], ':keep' => (int)$r['keep_id']]);
+    $removed += $del->rowCount();
+  }
+  $pdo->commit();
+  return $removed;
+}
+
 $device = $_REQUEST['device'] ?? 'cart01';
 if (!preg_match('/^[A-Za-z0-9_-]{1,32}$/', $device)) {
   http_response_code(400); echo json_encode(['error' => 'bad device']); exit;
@@ -63,6 +92,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   $amount = (int)($_POST['amount'] ?? 0);
   $source = ($_POST['source'] ?? 'cart') === 'web' ? 'web' : 'cart';
   $webReset = ($action === 'reset' && $source === 'web');
+  if ($action === 'compact' && $source === 'web') {
+    echo json_encode(['ok' => true, 'removed' => compact_events($pdo, $device), 'total' => current_total($pdo, $device)]);
+    exit;
+  }
   if (!$webReset && !key_ok()) {
     http_response_code(401); echo json_encode(['error' => 'bad key']); exit;
   }
