@@ -1,18 +1,43 @@
 <?php
-// POST device, action=ball|reset, amount, key  -> บันทึกเหตุการณ์ (ต้องมี key ตรงกับ API_KEY)
-// GET  ?device=cart01                          -> ยอดลูกปัจจุบัน + 20 เหตุการณ์ล่าสุด (เปิดดูได้ทุกคน)
+// GET  ?device=cart01
+//      -> ยอดรอบปัจจุบัน, เวลาเริ่มรอบ, สรุป 10 รอบล่าสุด, 20 เหตุการณ์ล่าสุด (เปิดดูได้ทุกคน)
+// POST device, action=ball|reset, amount, key, source=cart|web
+//      -> บันทึกเหตุการณ์ (ต้องมี key ตรงกับ API_KEY ที่ตั้งใน Render)
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
 require __DIR__ . '/db.php';
 
-function current_total(PDO $pdo, string $device): int {
-  $sql = "SELECT COALESCE(SUM(amount), 0) FROM ball_events
-          WHERE device_id = :d AND event = 'ball'
-            AND id > COALESCE((SELECT MAX(id) FROM ball_events
-                               WHERE device_id = :d2 AND event = 'reset'), 0)";
+const TF = "'YYYY-MM-DD HH24:MI:SS'";
+
+// สรุปเป็นรอบ: ทุกครั้งที่รีเซ็ตคือจบรอบเดิมและเริ่มรอบใหม่
+function sessions(PDO $pdo, string $device, int $limit = 10): array {
+  $sql = "WITH e AS (
+            SELECT id, event, amount, created_at,
+                   SUM(CASE WHEN event = 'reset' THEN 1 ELSE 0 END) OVER (ORDER BY id) AS seg
+            FROM ball_events WHERE device_id = :d
+          ), s AS (
+            SELECT seg,
+                   SUM(CASE WHEN event = 'ball' THEN amount ELSE 0 END) AS balls,
+                   MIN(created_at) AS started
+            FROM e GROUP BY seg
+          ), t AS (
+            SELECT seg, balls, started, LEAD(started) OVER (ORDER BY seg) AS ended FROM s
+          )
+          SELECT seg + 1 AS round, balls,
+                 to_char(started AT TIME ZONE 'Asia/Bangkok', " . TF . ") AS started,
+                 to_char(ended   AT TIME ZONE 'Asia/Bangkok', " . TF . ") AS ended,
+                 ROUND(EXTRACT(EPOCH FROM (COALESCE(ended, now()) - started)) / 60.0)::int AS minutes
+          FROM t ORDER BY seg DESC LIMIT " . (int)$limit;
   $st = $pdo->prepare($sql);
-  $st->execute([':d' => $device, ':d2' => $device]);
-  return (int)$st->fetchColumn();
+  $st->execute([':d' => $device]);
+  $rows = $st->fetchAll();
+  foreach ($rows as &$r) { $r['balls'] = (int)$r['balls']; $r['round'] = (int)$r['round']; $r['minutes'] = (int)$r['minutes']; }
+  return $rows;
+}
+
+function current_total(PDO $pdo, string $device): int {
+  $s = sessions($pdo, $device, 1);
+  return $s ? $s[0]['balls'] : 0;
 }
 
 $device = $_REQUEST['device'] ?? 'cart01';
@@ -27,21 +52,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   }
   $action = $_POST['action'] ?? '';
   $amount = (int)($_POST['amount'] ?? 0);
+  $source = ($_POST['source'] ?? 'cart') === 'web' ? 'web' : 'cart';
   if (!in_array($action, ['ball', 'reset'], true) || $amount < 0 || $amount > 1000) {
     http_response_code(400); echo json_encode(['error' => 'bad input']); exit;
   }
-  $st = $pdo->prepare('INSERT INTO ball_events (device_id, event, amount) VALUES (?, ?, ?)');
-  $st->execute([$device, $action, $action === 'ball' ? $amount : 0]);
-  echo json_encode(['ok' => true, 'total' => current_total($pdo, $device)]);
+  $ended = null;
+  if ($action === 'reset') { $s = sessions($pdo, $device, 1); $ended = $s[0] ?? null; }
+  $st = $pdo->prepare('INSERT INTO ball_events (device_id, event, amount, source) VALUES (?, ?, ?, ?)');
+  $st->execute([$device, $action, $action === 'ball' ? $amount : 0, $source]);
+  echo json_encode(['ok' => true, 'total' => current_total($pdo, $device), 'ended_round' => $ended], JSON_UNESCAPED_UNICODE);
   exit;
 }
 
-$st = $pdo->prepare("SELECT event, amount,
-                            to_char(created_at AT TIME ZONE 'Asia/Bangkok', 'YYYY-MM-DD HH24:MI:SS') AS created_at
+$st = $pdo->prepare("SELECT event, amount, source,
+                            to_char(created_at AT TIME ZONE 'Asia/Bangkok', " . TF . ") AS created_at
                      FROM ball_events WHERE device_id = ? ORDER BY id DESC LIMIT 20");
 $st->execute([$device]);
+$rounds = sessions($pdo, $device, 10);
 echo json_encode([
-  'device' => $device,
-  'total'  => current_total($pdo, $device),
-  'recent' => $st->fetchAll(),
+  'device'  => $device,
+  'total'   => $rounds ? $rounds[0]['balls'] : 0,
+  'current' => $rounds[0] ?? null,
+  'rounds'  => $rounds,
+  'recent'  => $st->fetchAll(),
 ], JSON_UNESCAPED_UNICODE);

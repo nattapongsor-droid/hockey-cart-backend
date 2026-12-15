@@ -3,39 +3,280 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>รถเก็บลูกฮอกกี้ – หลังบ้าน</title>
+<title>Hockey Cart – รถเก็บลูกฮอกกี้</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600&family=Anuphan:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-  body { font-family: sans-serif; max-width: 520px; margin: 24px auto; padding: 0 16px; color: #222; }
-  .big { font-size: 72px; font-weight: bold; margin: 8px 0; }
-  table { width: 100%; border-collapse: collapse; margin-top: 16px; }
-  td, th { border-bottom: 1px solid #ddd; padding: 6px; text-align: left; }
-  .reset { color: #c0392b; }
-  #st { color: #888; font-size: 13px; }
+  :root {
+    --bg: #EFF1EC; --card: #FFFFFF; --ink: #141714; --mute: #8A8F88; --soft: #5E645C;
+    --line: #E4E7E1; --g1: #DDF7E3; --g2: #9BE3B0; --g3: #4FC77A; --lime: #E4F07D; --warn: #C2412D;
+    --font: 'Urbanist', 'Anuphan', sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); font-family: var(--font); background: var(--bg); min-height: 100vh; }
+  body::before { content: ''; position: fixed; inset: -20% -10% auto; height: 70vh; z-index: -1;
+    background: radial-gradient(closest-side, rgba(155,227,176,.55), rgba(239,241,236,0)); }
+  main { max-width: 480px; margin: 0 auto; padding: 18px 16px 120px; }
+  .top { display: flex; justify-content: space-between; align-items: center; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 20px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; background: #fff; border-radius: 99px; padding: 7px 14px; font-size: 13px; color: var(--soft); }
+  .pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--g3); }
+  .pill.off .dot { background: #C9CCC6; }
+  h1 { font-weight: 500; font-size: 40px; line-height: 1.08; letter-spacing: -.02em; margin: 22px 0 10px; }
+  h1 .gray { color: #9DA19B; display: block; }
+  .lead { color: var(--soft); font-size: 15px; line-height: 1.55; margin: 0 0 22px; }
+  h2 { font-weight: 500; font-size: 26px; line-height: 1.1; letter-spacing: -.01em; margin: 34px 0 14px; }
+  h2 .gray { color: #9DA19B; }
+
+  .gauges { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .gauge { position: relative; background: var(--card); border-radius: 26px; height: 330px; overflow: hidden; }
+  .gauge .name { position: absolute; top: 14px; left: 14px; font-size: 13px; color: var(--soft); z-index: 2; }
+  .gauge .fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0%;
+    background: linear-gradient(180deg, var(--g1) 0%, var(--g2) 55%, var(--g3) 100%); transition: height .8s cubic-bezier(.2,.8,.2,1); }
+  .gauge .ticks { position: absolute; right: 10px; top: 46px; bottom: 74px; width: 14px;
+    background: repeating-linear-gradient(180deg, #C9CCC6 0 1px, transparent 1px 16px); z-index: 1; }
+  .gauge .mid { position: absolute; right: 12px; font-size: 10px; color: var(--mute); z-index: 1; transform: translateY(-50%); }
+  .gauge .knob { position: absolute; right: 13px; width: 12px; height: 12px; border-radius: 50%; background: var(--ink);
+    transform: translateY(50%); transition: bottom .8s cubic-bezier(.2,.8,.2,1); z-index: 3; }
+  .gauge .ball { position: absolute; left: 50%; width: 44px; height: 44px; margin-left: -30px; border-radius: 50%; z-index: 2;
+    transform: translateY(50%); transition: bottom .8s cubic-bezier(.2,.8,.2,1);
+    background: radial-gradient(circle at 32% 30%, #fff 0 18%, #FFE2C7 34%, #F08A3C 72%, #C9631E 100%);
+    box-shadow: 0 0 0 5px rgba(255,255,255,.55); }
+  .gauge .ball::after { content: ''; position: absolute; inset: 0; border-radius: 50%;
+    background: radial-gradient(circle at 60% 62%, rgba(0,0,0,.14) 0 3px, transparent 4px), radial-gradient(circle at 38% 66%, rgba(0,0,0,.12) 0 2.5px, transparent 3.5px), radial-gradient(circle at 66% 38%, rgba(0,0,0,.12) 0 2.5px, transparent 3.5px); }
+  .gauge .val { position: absolute; left: 14px; bottom: 30px; z-index: 2; font-size: 38px; font-weight: 500; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+  .gauge .val small { font-size: 15px; font-weight: 500; margin-left: 3px; }
+  .gauge .cap { position: absolute; left: 14px; bottom: 14px; font-size: 12px; color: var(--soft); z-index: 2; }
+
+  .bar { margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    border-radius: 99px; padding: 8px 8px 8px 22px; min-height: 62px;
+    background: linear-gradient(90deg, var(--g1), var(--g2) 60%, var(--g3)); }
+  .bar span { font-size: 15px; font-weight: 500; }
+  .circle-btn { width: 46px; height: 46px; border-radius: 50%; border: 0; background: var(--ink); color: #fff;
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
+  .circle-btn:disabled { opacity: .35; cursor: default; }
+  .notice { margin-top: 10px; padding: 12px 16px; border-radius: 18px; background: #fff; font-size: 14px; display: none; }
+  .notice b { font-weight: 600; }
+
+  .list { background: var(--card); border-radius: 26px; padding: 6px 18px; }
+  .item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .item:last-child { border-bottom: 0; }
+  .item .t { font-size: 15px; font-weight: 500; }
+  .item .s { font-size: 13px; color: var(--mute); margin-top: 2px; }
+  .item .n { font-size: 26px; font-weight: 500; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .item .n small { font-size: 13px; color: var(--soft); margin-left: 2px; }
+  .tag { display: inline-block; font-size: 12px; padding: 4px 11px; border-radius: 99px; background: #EEF0EC; color: var(--soft); white-space: nowrap; vertical-align: middle; }
+  .tag.lime { background: var(--lime); color: #3F4511; }
+  .tag.green { background: var(--g1); color: #1F6B3A; }
+  .tag.red { background: #FBE4DF; color: #8A2A1B; }
+  .empty { color: var(--mute); font-size: 14px; padding: 18px 0; }
+  .foot { text-align: center; color: var(--mute); font-size: 12px; margin-top: 26px; }
+
+  .modal-bg { position: fixed; inset: 0; background: rgba(20,23,20,.35); display: none; align-items: flex-end; justify-content: center; padding: 12px; z-index: 10; }
+  .modal { background: var(--bg); border-radius: 30px; max-width: 456px; width: 100%; padding: 22px; }
+  .modal h3 { font-weight: 500; font-size: 28px; line-height: 1.1; letter-spacing: -.01em; margin: 10px 0 16px; }
+  .modal h3 .gray { color: #9DA19B; display: block; }
+  .sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+  .sum div { border-radius: 20px; padding: 14px; background: #fff; }
+  .sum div:first-child { background: linear-gradient(160deg, var(--g1), var(--g2)); }
+  .sum b { display: block; font-size: 30px; font-weight: 500; letter-spacing: -.02em; }
+  .sum span { font-size: 12px; color: var(--soft); }
+  label { display: block; font-size: 13px; color: var(--soft); margin: 4px 0 6px 4px; }
+  input[type=password] { width: 100%; font: inherit; font-size: 16px; padding: 13px 16px; border: 0; border-radius: 16px; background: #fff; }
+  .chk { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--soft); margin: 10px 0 0 4px; }
+  .err { color: var(--warn); font-size: 13px; min-height: 18px; margin: 8px 0 0 4px; }
+  .actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; }
+  .ghost { font: inherit; font-size: 15px; background: none; border: 0; color: var(--soft); padding: 12px 8px; cursor: pointer; min-height: 44px; }
+  .dark { font: inherit; font-size: 15px; display: inline-flex; align-items: center; gap: 14px; background: var(--ink); color: #fff;
+    border: 0; border-radius: 99px; padding: 7px 7px 7px 22px; cursor: pointer; min-height: 50px; }
+  .dark i { width: 36px; height: 36px; border-radius: 50%; background: #fff; color: var(--ink); display: inline-flex; align-items: center; justify-content: center; font-style: normal; }
+  .dark:disabled { opacity: .5; cursor: default; }
+  @media (max-width: 380px) { h1 { font-size: 34px; } .gauge .val { font-size: 30px; } .gauge .ball { width: 36px; height: 36px; margin-left: -24px; } }
 </style>
 </head>
 <body>
-  <h2>จำนวนลูกที่เก็บได้ (cart01)</h2>
-  <div class="big" id="total">-</div>
-  <div id="st">กำลังโหลด... (ครั้งแรกอาจรอถึง 1 นาที ถ้าเซิร์ฟเวอร์เพิ่งตื่น)</div>
-  <table>
-    <thead><tr><th>เวลา</th><th>เหตุการณ์</th><th>จำนวน</th></tr></thead>
-    <tbody id="rows"></tbody>
-  </table>
+<main>
+  <div class="top">
+    <div class="brand">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="13" fill="#141714"/><path d="M8 18 L16 8 M16 8 L20 10" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none"/><circle cx="10" cy="19.5" r="3" fill="#4FC77A"/></svg>
+      Hockey Cart
+    </div>
+    <span class="pill off" id="live"><span class="dot"></span><span id="st">กำลังเชื่อมต่อ</span></span>
+  </div>
+
+  <h1><span class="gray" id="hGray">รอบที่ – · กำลังเก็บ</span><span id="hMain">– ลูก</span></h1>
+  <p class="lead" id="lead">รถเข็นเก็บลูกฮอกกี้ นับลูกที่ผ่านเซ็นเซอร์แบบเรียลไทม์ ครั้งแรกอาจรอถึง 1 นาทีถ้าเซิร์ฟเวอร์เพิ่งตื่น</p>
+
+  <div class="gauges">
+    <div class="gauge" id="g1"><div class="name">ลูกในถัง</div><div class="fill"></div><div class="ticks"></div><div class="mid">20</div><div class="ball"></div><div class="knob"></div><div class="val">–</div><div class="cap">จากความจุ ~<span class="capN">40</span></div></div>
+    <div class="gauge" id="g2"><div class="name">เวลา</div><div class="fill"></div><div class="ticks"></div><div class="mid">30</div><div class="knob"></div><div class="val">–</div><div class="cap">นาทีที่ผ่านไป</div></div>
+    <div class="gauge" id="g3"><div class="name">ความเร็ว</div><div class="fill"></div><div class="ticks"></div><div class="mid">3</div><div class="knob"></div><div class="val">–</div><div class="cap">ลูกต่อนาที</div></div>
+  </div>
+
+  <div class="bar">
+    <span id="barText">จบรอบเมื่อเก็บเสร็จ</span>
+    <button class="circle-btn" id="btnEnd" aria-label="จบรอบและรีเซ็ต" disabled>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17.5 19 7"/></svg>
+    </button>
+  </div>
+  <div class="notice" id="notice"></div>
+
+  <h2><span class="gray">ทุกรอบ</span><br>สรุปการเก็บลูก</h2>
+  <div class="list" id="rounds"><div class="empty">ยังไม่มีข้อมูล</div></div>
+
+  <h2><span class="gray">ล่าสุด</span><br>เหตุการณ์จากรถ</h2>
+  <div class="list" id="rows"><div class="empty">ยังไม่มีข้อมูล</div></div>
+
+  <div class="foot">อัปเดตทุก 2 วินาที · <span id="dev">cart01</span></div>
+</main>
+
+<div class="modal-bg" id="modalBg">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+    <span class="pill" id="mPill">รอบที่ –</span>
+    <h3 id="mTitle"><span class="gray">สรุปก่อนจบรอบ</span>เก็บได้ <span id="mBallsH">–</span> ลูก</h3>
+    <div class="sum">
+      <div><b id="mBalls">–</b><span>ลูก</span></div>
+      <div><b id="mMin">–</b><span>นาที</span></div>
+      <div><b id="mStart">–</b><span>เวลาเริ่ม</span></div>
+    </div>
+    <div id="keyBox">
+      <label for="mKey">รหัสผู้ดูแล (API_KEY)</label>
+      <input type="password" id="mKey" autocomplete="current-password">
+      <label class="chk"><input type="checkbox" id="mRemember" checked> จำรหัสไว้ในเครื่องนี้</label>
+    </div>
+    <div class="err" id="mErr"></div>
+    <div class="actions">
+      <button class="ghost" id="mCancel">ยกเลิก</button>
+      <button class="dark" id="mOk">จบรอบและเริ่มใหม่ <i><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></i></button>
+    </div>
+  </div>
+</div>
+
 <script>
+const params = new URLSearchParams(location.search);
+const DEVICE = params.get('device') || 'cart01';
+const CAPACITY = Math.max(1, parseInt(params.get('cap') || '40', 10));   // ความจุถังโดยประมาณ (ลูก)
+const MAX_MIN = 60, MAX_RATE = 6;
+document.getElementById('dev').textContent = DEVICE;
+document.querySelector('.capN').textContent = CAPACITY;
+document.querySelector('#g1 .mid').textContent = Math.round(CAPACITY / 2);
+document.querySelector('#g2 .mid').textContent = MAX_MIN / 2;
+document.querySelector('#g3 .mid').textContent = MAX_RATE / 2;
+let last = null;
+const store = {
+  get() { try { return localStorage.getItem('hockeyKey') || ''; } catch (e) { return ''; } },
+  set(v) { try { localStorage.setItem('hockeyKey', v); } catch (e) {} },
+  clear() { try { localStorage.removeItem('hockeyKey'); } catch (e) {} }
+};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const hm = t => t ? t.slice(11, 16) : '–';
+const dm = t => t ? Number(t.slice(8, 10)) + '/' + Number(t.slice(5, 7)) : '';
+
+// ตั้งค่าคอลัมน์เกจ: ระดับสีเขียว จุดดำ และตัวเลข
+function setGauge(id, ratio, valueHtml) {
+  const g = $(id), r = Math.max(0, Math.min(1, ratio));
+  const top = 46, bottom = 74, h = g.clientHeight || 330;
+  const px = bottom + r * (h - top - bottom);
+  g.querySelector('.fill').style.height = (px / h * 100) + '%';
+  g.querySelector('.knob').style.bottom = px + 'px';
+  const ball = g.querySelector('.ball'); if (ball) ball.style.bottom = px + 'px';
+  g.querySelector('.mid').style.top = (h - bottom - 0.5 * (h - top - bottom)) + 'px';
+  g.querySelector('.val').innerHTML = valueHtml;
+}
+
 async function load() {
   try {
-    const r = await fetch('api.php?device=cart01');
+    const r = await fetch('api.php?device=' + encodeURIComponent(DEVICE));
     const d = await r.json();
-    document.getElementById('total').textContent = d.total;
-    document.getElementById('rows').innerHTML = d.recent.map(e =>
-      `<tr class="${e.event}"><td>${e.created_at}</td>` +
-      `<td>${e.event === 'ball' ? 'ลูกผ่านเซ็นเซอร์' : 'รีเซ็ต'}</td>` +
-      `<td>${e.event === 'ball' ? '+' + e.amount : '-'}</td></tr>`).join('');
-    document.getElementById('st').textContent = 'อัปเดตล่าสุด ' + new Date().toLocaleTimeString('th-TH');
+    if (d.error) throw new Error(d.error);
+    last = d;
+    const c = d.current;
+    const balls = d.total, mins = c ? c.minutes : 0;
+    const rate = mins > 0 ? balls / mins : 0;
+    $('hGray').textContent = c ? 'รอบที่ ' + c.round + ' · กำลังเก็บ' : 'ยังไม่เริ่มเก็บ';
+    $('hMain').textContent = balls + ' ลูก';
+    $('lead').textContent = c ? 'เริ่มเก็บ ' + dm(c.started) + ' เวลา ' + hm(c.started) + ' น. ตัวเลขเพิ่มทันทีที่ลูกผ่านเซ็นเซอร์บนรถ'
+                              : 'ยังไม่มีข้อมูลจากรถ เข็นรถให้ลูกผ่านเซ็นเซอร์เพื่อเริ่มรอบแรก';
+    setGauge('g1', balls / CAPACITY, balls + '<small>ลูก</small>');
+    setGauge('g2', mins / MAX_MIN, mins + '<small>น.</small>');
+    setGauge('g3', rate / MAX_RATE, (mins > 0 ? rate.toFixed(1) : '–') + '<small>/น.</small>');
+    $('barText').textContent = balls >= CAPACITY * 0.9 ? 'ถังใกล้เต็ม จบรอบได้เลย' : 'จบรอบเมื่อเก็บเสร็จ';
+    $('btnEnd').disabled = !c;
+
+    $('rounds').innerHTML = d.rounds.length ? d.rounds.map((x, i) =>
+      `<div class="item"><div><div class="t">รอบที่ ${x.round} ${i === 0 ? '<span class="tag lime">กำลังเก็บ</span>' : ''}</div>` +
+      `<div class="s">${esc(dm(x.started))} · ${esc(hm(x.started))}–${x.ended ? esc(hm(x.ended)) : 'ตอนนี้'} · ${x.minutes} นาที</div></div>` +
+      `<div class="n">${x.balls}<small>ลูก</small></div></div>`).join('')
+      : '<div class="empty">ยังไม่มีข้อมูล</div>';
+
+    $('rows').innerHTML = d.recent.length ? d.recent.map(e =>
+      `<div class="item"><div><div class="t">${e.event === 'ball' ? 'ลูกผ่านเซ็นเซอร์' : 'จบรอบ / รีเซ็ต'}</div>` +
+      `<div class="s">${esc(dm(e.created_at))} · ${esc(e.created_at.slice(11))} · ${e.source === 'web' ? 'จากหน้าเว็บ' : 'จากรถ'}</div></div>` +
+      (e.event === 'ball' ? `<span class="tag green">+${e.amount}</span>` : `<span class="tag red">รีเซ็ต</span>`) + `</div>`).join('')
+      : '<div class="empty">ยังไม่มีข้อมูล</div>';
+
+    $('live').classList.remove('off');
+    $('st').textContent = 'ออนไลน์ ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   } catch (err) {
-    document.getElementById('st').textContent = 'ติดต่อ api.php ไม่ได้';
+    $('live').classList.add('off');
+    $('st').textContent = 'กำลังเชื่อมต่อใหม่';
   }
 }
+
+function openModal() {
+  if (!last || !last.current) return;
+  const c = last.current;
+  $('mPill').textContent = 'รอบที่ ' + c.round;
+  $('mBallsH').textContent = c.balls;
+  $('mBalls').textContent = c.balls;
+  $('mMin').textContent = c.minutes;
+  $('mStart').textContent = hm(c.started);
+  $('keyBox').style.display = store.get() ? 'none' : 'block';
+  $('mKey').value = '';
+  $('mErr').textContent = '';
+  $('mOk').disabled = false;
+  $('modalBg').style.display = 'flex';
+  if (!store.get()) $('mKey').focus();
+}
+function closeModal() { $('modalBg').style.display = 'none'; }
+
+async function confirmReset() {
+  const key = store.get() || $('mKey').value.trim();
+  if (!key) { $('mErr').textContent = 'ใส่รหัสก่อน'; $('mKey').focus(); return; }
+  $('mOk').disabled = true;
+  $('mErr').textContent = '';
+  try {
+    const body = new URLSearchParams({ device: DEVICE, action: 'reset', amount: '0', key, source: 'web' });
+    const r = await fetch('api.php', { method: 'POST', body });
+    const d = await r.json();
+    if (r.status === 401) {
+      store.clear();
+      $('keyBox').style.display = 'block';
+      $('mErr').textContent = 'รหัสไม่ถูกต้อง';
+      $('mOk').disabled = false;
+      return;
+    }
+    if (!d.ok) throw new Error(d.error || 'error');
+    if (!store.get() && $('mRemember').checked) store.set(key);
+    closeModal();
+    const e = d.ended_round;
+    $('notice').innerHTML = e ? `บันทึก<b>รอบที่ ${e.round}</b> แล้ว · เก็บได้ <b>${e.balls} ลูก</b> ใน ${e.minutes} นาที · เริ่มรอบใหม่` : 'รีเซ็ตแล้ว';
+    $('notice').style.display = 'block';
+    load();
+  } catch (err) {
+    $('mErr').textContent = 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง';
+    $('mOk').disabled = false;
+  }
+}
+
+$('btnEnd').addEventListener('click', openModal);
+$('mCancel').addEventListener('click', closeModal);
+$('mOk').addEventListener('click', confirmReset);
+$('mKey').addEventListener('input', () => { $('mErr').textContent = ''; });
+$('mKey').addEventListener('keydown', e => { if (e.key === 'Enter') confirmReset(); });
+$('modalBg').addEventListener('click', e => { if (e.target === $('modalBg')) closeModal(); });
+window.addEventListener('resize', () => last && load());
 load();
 setInterval(load, 2000);
 </script>

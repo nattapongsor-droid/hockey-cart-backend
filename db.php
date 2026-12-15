@@ -29,3 +29,5 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS ball_events (
   event VARCHAR(10) NOT NULL CHECK (event IN ('ball','reset')),
   amount INTEGER NOT NULL DEFAULT 0,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now())");
+// คอลัมน์บอกว่าเหตุการณ์มาจากรถหรือจากหน้าเว็บ (เพิ่มให้ตารางเดิมอัตโนมัติ)
+$pdo->exec("ALTER TABLE ball_events ADD COLUMN IF NOT EXISTS source VARCHAR(10) NOT NULL DEFAULT 'cart'");
