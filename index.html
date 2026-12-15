@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>รถเก็บลูกฮอกกี้ – หลังบ้าน</title>
+<style>
+  body { font-family: sans-serif; max-width: 520px; margin: 24px auto; padding: 0 16px; color: #222; }
+  .big { font-size: 72px; font-weight: bold; margin: 8px 0; }
+  table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+  td, th { border-bottom: 1px solid #ddd; padding: 6px; text-align: left; }
+  .reset { color: #c0392b; }
+  #st { color: #888; font-size: 13px; }
+</style>
+</head>
+<body>
+  <h2>จำนวนลูกที่เก็บได้ (cart01)</h2>
+  <div class="big" id="total">-</div>
+  <div id="st">กำลังโหลด... (ครั้งแรกอาจรอถึง 1 นาที ถ้าเซิร์ฟเวอร์เพิ่งตื่น)</div>
+  <table>
+    <thead><tr><th>เวลา</th><th>เหตุการณ์</th><th>จำนวน</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+<script>
+async function load() {
+  try {
+    const r = await fetch('api.php?device=cart01');
+    const d = await r.json();
+    document.getElementById('total').textContent = d.total;
+    document.getElementById('rows').innerHTML = d.recent.map(e =>
+      `<tr class="${e.event}"><td>${e.created_at}</td>` +
+      `<td>${e.event === 'ball' ? 'ลูกผ่านเซ็นเซอร์' : 'รีเซ็ต'}</td>` +
+      `<td>${e.event === 'ball' ? '+' + e.amount : '-'}</td></tr>`).join('');
+    document.getElementById('st').textContent = 'อัปเดตล่าสุด ' + new Date().toLocaleTimeString('th-TH');
+  } catch (err) {
+    document.getElementById('st').textContent = 'ติดต่อ api.php ไม่ได้';
+  }
+}
+load();
+setInterval(load, 2000);
+</script>
+</body>
+</html>
