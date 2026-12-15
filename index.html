@@ -73,6 +73,11 @@
   .tag.green { background: var(--g1); color: #1F6B3A; }
   .tag.red { background: #FBE4DF; color: #8A2A1B; }
   .empty { color: var(--mute); font-size: 14px; padding: 18px 0; }
+  .sec { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+  .sec h2 { margin-bottom: 14px; }
+  .clear { font: inherit; font-size: 14px; background: #fff; border: 0; border-radius: 99px; padding: 9px 16px; margin-bottom: 14px; cursor: pointer; color: var(--soft); min-height: 40px; display: inline-flex; align-items: center; gap: 6px; }
+  .clear:disabled { opacity: .45; cursor: default; }
+  .modal p { color: var(--soft); font-size: 15px; line-height: 1.55; margin: 0 0 8px; }
   .foot { text-align: center; color: var(--mute); font-size: 12px; margin-top: 26px; }
 
   .modal-bg { position: fixed; inset: 0; background: rgba(20,23,20,.35); display: none; align-items: flex-end; justify-content: center; padding: 12px; z-index: 10; }
@@ -84,9 +89,6 @@
   .sum div:first-child { background: linear-gradient(160deg, var(--g1), var(--g2)); }
   .sum b { display: block; font-size: 30px; font-weight: 500; letter-spacing: -.02em; }
   .sum span { font-size: 12px; color: var(--soft); }
-  label { display: block; font-size: 13px; color: var(--soft); margin: 4px 0 6px 4px; }
-  input[type=password] { width: 100%; font: inherit; font-size: 16px; padding: 13px 16px; border: 0; border-radius: 16px; background: #fff; }
-  .chk { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--soft); margin: 10px 0 0 4px; }
   .err { color: var(--warn); font-size: 13px; min-height: 18px; margin: 8px 0 0 4px; }
   .actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; }
   .ghost { font: inherit; font-size: 15px; background: none; border: 0; color: var(--soft); padding: 12px 8px; cursor: pointer; min-height: 44px; }
@@ -130,7 +132,12 @@
   <h2><span class="gray">ทุกรอบ</span><br>สรุปการเก็บลูก</h2>
   <div class="list" id="rounds"><div class="empty">ยังไม่มีข้อมูล</div></div>
 
-  <h2><span class="gray">ล่าสุด</span><br>เหตุการณ์จากรถ</h2>
+  <div class="sec">
+    <h2><span class="gray">ล่าสุด</span><br>เหตุการณ์จากรถ</h2>
+    <button class="clear" id="btnClear" disabled>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>ล้าง
+    </button>
+  </div>
   <div class="list" id="rows"><div class="empty">ยังไม่มีข้อมูล</div></div>
 
   <div class="foot">อัปเดตทุก 2 วินาที · <span id="dev">cart01</span></div>
@@ -145,15 +152,24 @@
       <div><b id="mMin">–</b><span>นาที</span></div>
       <div><b id="mStart">–</b><span>เวลาเริ่ม</span></div>
     </div>
-    <div id="keyBox">
-      <label for="mKey">รหัสผู้ดูแล (API_KEY)</label>
-      <input type="password" id="mKey" autocomplete="current-password">
-      <label class="chk"><input type="checkbox" id="mRemember" checked> จำรหัสไว้ในเครื่องนี้</label>
-    </div>
     <div class="err" id="mErr"></div>
     <div class="actions">
       <button class="ghost" id="mCancel">ยกเลิก</button>
       <button class="dark" id="mOk">จบรอบและเริ่มใหม่ <i><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></i></button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="clearBg">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="cTitle">
+    <span class="pill">ล้างเหตุการณ์</span>
+    <h3 id="cTitle"><span class="gray">รวมรายการให้สั้นลง</span>เหลือรอบละรายการเดียว</h3>
+    <p>ลูกที่บันทึกทีละลูกในแต่ละรอบจะถูกรวมเป็นรายการเดียว เช่น +1 ยี่สิบครั้ง จะเหลือ +20</p>
+    <p>ยอดใน "สรุปการเก็บลูก" ของทุกรอบไม่เปลี่ยน และจำนวนบนรถไม่เปลี่ยน</p>
+    <div class="err" id="cErr"></div>
+    <div class="actions">
+      <button class="ghost" id="cCancel">ยกเลิก</button>
+      <button class="dark" id="cOk">ล้างรายการ <i><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17.5 19 7"/></svg></i></button>
     </div>
   </div>
 </div>
@@ -169,11 +185,6 @@ document.querySelector('#g1 .mid').textContent = Math.round(CAPACITY / 2);
 document.querySelector('#g2 .mid').textContent = MAX_MIN / 2;
 document.querySelector('#g3 .mid').textContent = MAX_RATE / 2;
 let last = null;
-const store = {
-  get() { try { return localStorage.getItem('hockeyKey') || ''; } catch (e) { return ''; } },
-  set(v) { try { localStorage.setItem('hockeyKey', v); } catch (e) {} },
-  clear() { try { localStorage.removeItem('hockeyKey'); } catch (e) {} }
-};
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const hm = t => t ? t.slice(11, 16) : '–';
@@ -233,8 +244,9 @@ async function load() {
       `<div class="n">${x.balls}<small>ลูก</small></div></div>`).join('')
       : '<div class="empty">ยังไม่มีข้อมูล</div>';
 
+    $('btnClear').disabled = d.recent.filter(e => e.event === 'ball').length < 2;
     $('rows').innerHTML = d.recent.length ? d.recent.map(e =>
-      `<div class="item"><div><div class="t">${e.event === 'ball' ? 'ลูกผ่านเซ็นเซอร์' : 'จบรอบ / รีเซ็ต'}</div>` +
+      `<div class="item"><div><div class="t">${e.event === 'ball' ? (e.amount > 1 ? 'ลูกผ่านเซ็นเซอร์ (รวม)' : 'ลูกผ่านเซ็นเซอร์') : 'จบรอบ / รีเซ็ต'}</div>` +
       `<div class="s">${esc(dm(e.created_at))} · ${esc(e.created_at.slice(11))} · ${e.source === 'web' ? 'จากหน้าเว็บ' : 'จากรถ'}</div></div>` +
       (e.event === 'ball' ? `<span class="tag green">+${e.amount}</span>` : `<span class="tag red">รีเซ็ต</span>`) + `</div>`).join('')
       : '<div class="empty">ยังไม่มีข้อมูล</div>';
@@ -258,33 +270,21 @@ function openModal() {
   $('mBalls').textContent = c.balls;
   $('mMin').textContent = c.minutes;
   $('mStart').textContent = hm(c.started);
-  $('keyBox').style.display = store.get() ? 'none' : 'block';
-  $('mKey').value = '';
   $('mErr').textContent = '';
   $('mOk').disabled = false;
   $('modalBg').style.display = 'flex';
-  if (!store.get()) $('mKey').focus();
+  $('mOk').focus();
 }
 function closeModal() { $('modalBg').style.display = 'none'; }
 
 async function confirmReset() {
-  const key = store.get() || $('mKey').value.trim();
-  if (!key) { $('mErr').textContent = 'ใส่รหัสก่อน'; $('mKey').focus(); return; }
   $('mOk').disabled = true;
   $('mErr').textContent = '';
   try {
-    const body = new URLSearchParams({ device: DEVICE, action: 'reset', amount: '0', key, source: 'web' });
+    const body = new URLSearchParams({ device: DEVICE, action: 'reset', amount: '0', source: 'web' });
     const r = await fetch('api.php', { method: 'POST', body });
     const d = await r.json();
-    if (r.status === 401) {
-      store.clear();
-      $('keyBox').style.display = 'block';
-      $('mErr').textContent = 'รหัสไม่ถูกต้อง';
-      $('mOk').disabled = false;
-      return;
-    }
     if (!d.ok) throw new Error(d.error || 'error');
-    if (!store.get() && $('mRemember').checked) store.set(key);
     closeModal();
     const e = d.ended_round;
     $('notice').innerHTML = e ? `บันทึก<b>รอบที่ ${e.round}</b> แล้ว · เก็บได้ <b>${e.balls} ลูก</b> ใน ${e.minutes} นาที · เริ่มรอบใหม่` : 'รีเซ็ตแล้ว';
@@ -296,11 +296,31 @@ async function confirmReset() {
   }
 }
 
+async function clearEvents() {
+  $('cOk').disabled = true;
+  $('cErr').textContent = '';
+  try {
+    const body = new URLSearchParams({ device: DEVICE, action: 'compact', source: 'web' });
+    const r = await fetch('api.php', { method: 'POST', body });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error || 'error');
+    $('clearBg').style.display = 'none';
+    $('notice').innerHTML = d.removed > 0 ? `ล้างแล้ว · รวมรายการไป <b>${d.removed}</b> รายการ ยอดแต่ละรอบเท่าเดิม` : 'ไม่มีรายการให้รวมแล้ว';
+    $('notice').style.display = 'block';
+    load();
+  } catch (err) {
+    $('cErr').textContent = 'ล้างไม่สำเร็จ ลองใหม่อีกครั้ง';
+  }
+  $('cOk').disabled = false;
+}
+
+$('btnClear').addEventListener('click', () => { $('cErr').textContent = ''; $('clearBg').style.display = 'flex'; $('cOk').focus(); });
+$('cCancel').addEventListener('click', () => { $('clearBg').style.display = 'none'; });
+$('cOk').addEventListener('click', clearEvents);
+$('clearBg').addEventListener('click', e => { if (e.target === $('clearBg')) $('clearBg').style.display = 'none'; });
 $('btnEnd').addEventListener('click', openModal);
 $('mCancel').addEventListener('click', closeModal);
 $('mOk').addEventListener('click', confirmReset);
-$('mKey').addEventListener('input', () => { $('mErr').textContent = ''; });
-$('mKey').addEventListener('keydown', e => { if (e.key === 'Enter') confirmReset(); });
 $('modalBg').addEventListener('click', e => { if (e.target === $('modalBg')) closeModal(); });
 window.addEventListener('resize', () => last && load());
 load();
