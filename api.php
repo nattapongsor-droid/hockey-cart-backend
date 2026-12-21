@@ -4,6 +4,7 @@
 // POST device, action=ball|reset, amount, key, source=cart|web
 //      -> บันทึกเหตุการณ์ ข้อมูลจากรถต้องมี key ตรงกับ API_KEY ที่ตั้งใน Render
 //         ส่วนการจบรอบจากหน้าเว็บ (action=reset, source=web) กดได้โดยไม่ต้องใช้รหัส
+// POST device, action=wipe, source=web   -> ลบประวัติทั้งหมด (ไม่ต้องใช้ key)
 // POST device, action=compact, source=web
 //      -> ล้างรายการเหตุการณ์: รวมลูกทีละลูกของแต่ละรอบให้เหลือรายการเดียว (ยอดแต่ละรอบไม่เปลี่ยน)
 header('Content-Type: application/json; charset=utf-8');
@@ -21,15 +22,19 @@ function sessions(PDO $pdo, string $device, int $limit = 10): array {
           ), s AS (
             SELECT seg,
                    SUM(CASE WHEN event = 'ball' THEN amount ELSE 0 END) AS balls,
-                   MIN(created_at) AS started
+                   MIN(created_at) AS seg_begin,
+                   MIN(created_at) FILTER (WHERE event = 'ball') AS first_ball
             FROM e GROUP BY seg
           ), t AS (
-            SELECT seg, balls, started, LEAD(started) OVER (ORDER BY seg) AS ended FROM s
+            -- เวลาเริ่มรอบ = ลูกแรกของรอบ (ถ้ายังไม่มีลูก ใช้เวลาที่รีเซ็ต) · เวลาจบ = ตอนกดจบรอบถัดไป
+            SELECT seg, balls, first_ball, COALESCE(first_ball, seg_begin) AS started,
+                   LEAD(seg_begin) OVER (ORDER BY seg) AS ended FROM s
           )
           SELECT seg + 1 AS round, balls,
                  to_char(started AT TIME ZONE 'Asia/Bangkok', " . TF . ") AS started,
                  to_char(ended   AT TIME ZONE 'Asia/Bangkok', " . TF . ") AS ended,
-                 ROUND(EXTRACT(EPOCH FROM (COALESCE(ended, now()) - started)) / 60.0)::int AS minutes
+                 CASE WHEN first_ball IS NULL THEN 0
+                      ELSE GREATEST(0, ROUND(EXTRACT(EPOCH FROM (COALESCE(ended, now()) - started)) / 60.0))::int END AS minutes
           FROM t ORDER BY seg DESC LIMIT " . (int)$limit;
   $st = $pdo->prepare($sql);
   $st->execute([':d' => $device]);
@@ -92,6 +97,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   $amount = (int)($_POST['amount'] ?? 0);
   $source = ($_POST['source'] ?? 'cart') === 'web' ? 'web' : 'cart';
   $webReset = ($action === 'reset' && $source === 'web');
+  if ($action === 'wipe' && $source === 'web') {           // ลบประวัติทั้งหมดของรถคันนี้ (เริ่มรอบ 1 ใหม่)
+    $st = $pdo->prepare('DELETE FROM ball_events WHERE device_id = ?');
+    $st->execute([$device]);
+    echo json_encode(['ok' => true, 'removed' => $st->rowCount(), 'total' => 0]);
+    exit;
+  }
   if ($action === 'compact' && $source === 'web') {
     echo json_encode(['ok' => true, 'removed' => compact_events($pdo, $device), 'total' => current_total($pdo, $device)]);
     exit;
