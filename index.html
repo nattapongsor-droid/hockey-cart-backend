@@ -77,6 +77,10 @@
   .sec h2 { margin-bottom: 14px; }
   .clear { font: inherit; font-size: 14px; background: #fff; border: 0; border-radius: 99px; padding: 9px 16px; margin-bottom: 14px; cursor: pointer; color: var(--soft); min-height: 40px; display: inline-flex; align-items: center; gap: 6px; }
   .clear:disabled { opacity: .45; cursor: default; }
+  .clear.red { color: var(--warn); }
+  .modal input { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 14px 16px; border: 1px solid #d5d8d2; border-radius: 16px; background: #fff; margin-top: 6px; }
+  .dark.danger { background: var(--warn); }
+  .dark:disabled { opacity: .4; cursor: default; }
   .modal p { color: var(--soft); font-size: 15px; line-height: 1.55; margin: 0 0 8px; }
   .foot { text-align: center; color: var(--mute); font-size: 12px; margin-top: 26px; }
 
@@ -129,7 +133,12 @@
   </div>
   <div class="notice" id="notice"></div>
 
-  <h2><span class="gray">ทุกรอบ</span><br>สรุปการเก็บลูก</h2>
+  <div class="sec">
+    <h2><span class="gray">ทุกรอบ</span><br>สรุปการเก็บลูก</h2>
+    <button class="clear red" id="btnWipe" disabled>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>ลบทั้งหมด
+    </button>
+  </div>
   <div class="list" id="rounds"><div class="empty">ยังไม่มีข้อมูล</div></div>
 
   <div class="sec">
@@ -170,6 +179,21 @@
     <div class="actions">
       <button class="ghost" id="cCancel">ยกเลิก</button>
       <button class="dark" id="cOk">ล้างรายการ <i><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17.5 19 7"/></svg></i></button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="wipeBg">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="wTitle">
+    <span class="pill">ลบประวัติทั้งหมด</span>
+    <h3 id="wTitle"><span class="gray">ลบแล้วกู้คืนไม่ได้</span>เริ่มนับใหม่ที่รอบ 1</h3>
+    <p>ทุกรอบใน "สรุปการเก็บลูก" และทุกรายการใน "เหตุการณ์จากรถ" จะถูกลบ ตัวเลขบนรถจะกลับเป็น 0 ภายในประมาณ 10 วินาที</p>
+    <label for="wInput"><p>พิมพ์คำว่า <b>ลบ</b> เพื่อยืนยัน</p></label>
+    <input id="wInput" autocomplete="off" placeholder="ลบ">
+    <div class="err" id="wErr"></div>
+    <div class="actions">
+      <button class="ghost" id="wCancel">ยกเลิก</button>
+      <button class="dark danger" id="wOk" disabled>ลบทั้งหมด</button>
     </div>
   </div>
 </div>
@@ -245,6 +269,7 @@ async function load() {
       : '<div class="empty">ยังไม่มีข้อมูล</div>';
 
     $('btnClear').disabled = d.recent.filter(e => e.event === 'ball').length < 2;
+    $('btnWipe').disabled = d.recent.length === 0;
     $('rows').innerHTML = d.recent.length ? d.recent.map(e =>
       `<div class="item"><div><div class="t">${e.event === 'ball' ? (e.amount > 1 ? 'ลูกผ่านเซ็นเซอร์ (รวม)' : 'ลูกผ่านเซ็นเซอร์') : 'จบรอบ / รีเซ็ต'}</div>` +
       `<div class="s">${esc(dm(e.created_at))} · ${esc(e.created_at.slice(11))} · ${e.source === 'web' ? 'จากหน้าเว็บ' : 'จากรถ'}</div></div>` +
@@ -314,6 +339,31 @@ async function clearEvents() {
   $('cOk').disabled = false;
 }
 
+async function wipeAll() {
+  if ($('wInput').value.trim() !== 'ลบ') return;
+  $('wOk').disabled = true;
+  $('wErr').textContent = '';
+  try {
+    const body = new URLSearchParams({ device: DEVICE, action: 'wipe', source: 'web' });
+    const r = await fetch('api.php', { method: 'POST', body });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error || 'error');
+    $('wipeBg').style.display = 'none';
+    $('notice').innerHTML = `ลบประวัติแล้ว <b>${d.removed}</b> รายการ · เริ่มรอบที่ 1 ใหม่`;
+    $('notice').style.display = 'block';
+    load();
+  } catch (err) {
+    $('wErr').textContent = 'ลบไม่สำเร็จ ลองใหม่อีกครั้ง';
+    $('wOk').disabled = false;
+  }
+}
+function closeWipe() { $('wipeBg').style.display = 'none'; }
+$('btnWipe').addEventListener('click', () => { $('wInput').value = ''; $('wErr').textContent = ''; $('wOk').disabled = true; $('wipeBg').style.display = 'flex'; $('wInput').focus(); });
+$('wInput').addEventListener('input', () => { $('wOk').disabled = $('wInput').value.trim() !== 'ลบ'; });
+$('wInput').addEventListener('keydown', e => { if (e.key === 'Enter') wipeAll(); });
+$('wCancel').addEventListener('click', closeWipe);
+$('wOk').addEventListener('click', wipeAll);
+$('wipeBg').addEventListener('click', e => { if (e.target === $('wipeBg')) closeWipe(); });
 $('btnClear').addEventListener('click', () => { $('cErr').textContent = ''; $('clearBg').style.display = 'flex'; $('cOk').focus(); });
 $('cCancel').addEventListener('click', () => { $('clearBg').style.display = 'none'; });
 $('cOk').addEventListener('click', clearEvents);
