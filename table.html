@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ตารางผล – Hockey Cart</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600&family=Anuphan:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#EFF1EC; --card:#fff; --ink:#141714; --mute:#8A8F88; --soft:#5E645C; --line:#E4E7E1;
+          --g1:#DDF7E3; --g3:#4FC77A; --lime:#E4F07D; --warn:#C2412D; --font:'Urbanist','Anuphan',sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); font-family: var(--font); background: var(--bg); }
+  main { max-width: 900px; margin: 0 auto; padding: 18px 16px 60px; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .btn { font: inherit; font-size: 14px; background: #fff; border: 0; border-radius: 99px; padding: 10px 16px; color: var(--ink);
+         text-decoration: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; cursor: pointer; }
+  .btn.dark { background: var(--ink); color: #fff; }
+  h1 { font-weight: 500; font-size: 34px; line-height: 1.1; margin: 22px 0 6px; }
+  h1 .gray, h2 .gray { color: #9DA19B; display: block; }
+  h2 { font-weight: 500; font-size: 24px; margin: 30px 0 12px; }
+  .lead { color: var(--soft); font-size: 14px; margin: 0 0 16px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+  .stat { background: var(--card); border-radius: 20px; padding: 14px 16px; }
+  .stat span { display: block; color: var(--soft); font-size: 13px; }
+  .stat b { font-weight: 500; font-size: 28px; }
+  .wrap { background: var(--card); border-radius: 22px; overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; white-space: nowrap; }
+  th, td { padding: 11px 14px; text-align: left; border-bottom: 1px solid var(--line); }
+  th { color: var(--soft); font-weight: 500; font-size: 13px; background: #F7F8F5; position: sticky; top: 0; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  tr:last-child td { border-bottom: 0; }
+  tfoot td { font-weight: 600; background: var(--g1); }
+  .tag { font-size: 12px; padding: 3px 10px; border-radius: 99px; background: var(--lime); }
+  .tag.done { background: #EEF0EB; color: var(--soft); }
+  .tag.rst { background: #FBE3DE; color: var(--warn); }
+  .empty { padding: 22px; text-align: center; color: var(--mute); }
+  .err { color: var(--warn); }
+  .row { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+  .row h2 { margin-bottom: 12px; }
+  .row .btn { margin-bottom: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <a class="btn" id="back" href="index.html">← กลับหน้าหลัก</a>
+    <button class="btn" id="reload">รีเฟรช</button>
+  </div>
+
+  <h1><span class="gray">Hockey Cart · <span id="dev">cart01</span></span>ตารางผลการเก็บลูก</h1>
+  <p class="lead" id="asof">กำลังโหลด…</p>
+
+  <div class="stats">
+    <div class="stat"><span>จำนวนรอบ</span><b id="sRounds">–</b></div>
+    <div class="stat"><span>ลูกทั้งหมด</span><b id="sBalls">–</b></div>
+    <div class="stat"><span>เฉลี่ยต่อรอบ</span><b id="sAvg">–</b></div>
+    <div class="stat"><span>ความเร็วเฉลี่ย (ลูก/นาที)</span><b id="sRate">–</b></div>
+  </div>
+
+  <div class="row">
+    <h2><span class="gray">ทุกรอบ</span>สรุปการเก็บลูก</h2>
+    <a class="btn dark" id="dlR" href="#">ดาวน์โหลด Excel</a>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead><tr><th class="n">รอบที่</th><th class="n">จำนวนลูก</th><th>วันที่</th><th>เวลาเริ่ม</th><th>เวลาจบ</th>
+        <th class="n">ใช้เวลา (นาที)</th><th class="n">ลูก/นาที</th><th>สถานะ</th></tr></thead>
+      <tbody id="rBody"><tr><td colspan="8" class="empty">กำลังโหลด…</td></tr></tbody>
+      <tfoot id="rFoot"></tfoot>
+    </table>
+  </div>
+
+  <div class="row">
+    <h2><span class="gray">ทั้งหมด</span>เหตุการณ์จากรถ</h2>
+    <a class="btn" id="dlE" href="#">ดาวน์โหลด Excel</a>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead><tr><th class="n">ลำดับ</th><th>วันที่</th><th>เวลา</th><th>เหตุการณ์</th><th class="n">จำนวน</th><th>จาก</th></tr></thead>
+      <tbody id="eBody"><tr><td colspan="6" class="empty">กำลังโหลด…</td></tr></tbody>
+    </table>
+  </div>
+</main>
+
+<script>
+const DEVICE = new URLSearchParams(location.search).get('device') || 'cart01';
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const thDate = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '';
+$('dev').textContent = DEVICE;
+$('back').href = 'index.html?device=' + encodeURIComponent(DEVICE);
+$('dlR').href = 'api.php?device=' + encodeURIComponent(DEVICE) + '&export=rounds';
+$('dlE').href = 'api.php?device=' + encodeURIComponent(DEVICE) + '&export=events';
+
+async function load() {
+  $('asof').textContent = 'กำลังโหลด…';
+  try {
+    const r = await fetch('api.php?device=' + encodeURIComponent(DEVICE) + '&full=1', { cache: 'no-store' });
+    const d = await r.json();
+    const R = d.rounds || [], E = d.events || [];
+
+    $('rBody').innerHTML = R.length ? R.map(x => {
+      const rate = x.minutes > 0 ? (x.balls / x.minutes).toFixed(2) : '–';
+      return `<tr><td class="n">${x.round}</td><td class="n">${x.balls}</td><td>${thDate(x.started)}</td>
+        <td>${esc(x.started.slice(11, 16))}</td><td>${x.ended ? esc(x.ended.slice(11, 16)) : '–'}</td>
+        <td class="n">${x.minutes}</td><td class="n">${rate}</td>
+        <td>${x.ended ? '<span class="tag done">จบแล้ว</span>' : '<span class="tag">กำลังเก็บ</span>'}</td></tr>`;
+    }).join('') : '<tr><td colspan="8" class="empty">ยังไม่มีข้อมูล</td></tr>';
+
+    const balls = R.reduce((a, x) => a + x.balls, 0);
+    const mins = R.reduce((a, x) => a + x.minutes, 0);
+    const withBalls = R.filter(x => x.balls > 0).length;
+    $('rFoot').innerHTML = R.length ? `<tr><td>รวม</td><td class="n">${balls}</td><td colspan="3"></td>
+      <td class="n">${mins}</td><td class="n">${mins > 0 ? (balls / mins).toFixed(2) : '–'}</td><td></td></tr>` : '';
+    $('sRounds').textContent = R.length;
+    $('sBalls').textContent = balls;
+    $('sAvg').textContent = withBalls ? (balls / withBalls).toFixed(1) : '–';
+    $('sRate').textContent = mins > 0 ? (balls / mins).toFixed(2) : '–';
+
+    $('eBody').innerHTML = E.length ? E.map((e, i) => `<tr><td class="n">${i + 1}</td><td>${thDate(e.t)}</td><td>${esc(e.t.slice(11, 19))}</td>
+      <td>${e.event === 'ball' ? 'ลูกผ่านเซ็นเซอร์' : '<span class="tag rst">จบรอบ / รีเซ็ต</span>'}</td>
+      <td class="n">${e.event === 'ball' ? '+' + e.amount : ''}</td><td>${e.source === 'web' ? 'หน้าเว็บ' : 'รถ'}</td></tr>`).join('')
+      : '<tr><td colspan="6" class="empty">ยังไม่มีข้อมูล</td></tr>';
+
+    $('asof').textContent = 'ข้อมูล ณ ' + new Date().toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' });
+  } catch (err) {
+    $('asof').innerHTML = '<span class="err">โหลดข้อมูลไม่สำเร็จ ถ้าเพิ่งเปิดเว็บ รอประมาณ 1 นาทีแล้วกดรีเฟรช</span>';
+  }
+}
+$('reload').addEventListener('click', load);
+load();
+</script>
+</body>
+</html>
