@@ -4,11 +4,13 @@
 // POST device, action=ball|reset, amount, key, source=cart|web
 //      -> บันทึกเหตุการณ์ ข้อมูลจากรถต้องมี key ตรงกับ API_KEY ที่ตั้งใน Render
 //         ส่วนการจบรอบจากหน้าเว็บ (action=reset, source=web) กดได้โดยไม่ต้องใช้รหัส
+// GET  ?device=cart01&export=rounds|events -> ดาวน์โหลดไฟล์ CSV (เปิดใน Excel ได้)
 // POST device, action=wipe, source=web   -> ลบประวัติทั้งหมด (ไม่ต้องใช้ key)
 // POST device, action=compact, source=web
 //      -> ล้างรายการเหตุการณ์: รวมลูกทีละลูกของแต่ละรอบให้เหลือรายการเดียว (ยอดแต่ละรอบไม่เปลี่ยน)
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
+date_default_timezone_set('Asia/Bangkok');
 require __DIR__ . '/db.php';
 
 const TF = "'YYYY-MM-DD HH24:MI:SS'";
@@ -119,6 +121,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   $st = $pdo->prepare('INSERT INTO ball_events (device_id, event, amount, source) VALUES (?, ?, ?, ?)');
   $st->execute([$device, $action, $action === 'ball' ? $amount : 0, $source]);
   echo json_encode(['ok' => true, 'total' => current_total($pdo, $device), 'ended_round' => $ended], JSON_UNESCAPED_UNICODE);
+  exit;
+}
+
+// ===== ดาวน์โหลดผลเป็นไฟล์ CSV (เปิดด้วย Excel / Google Sheets ได้) =====
+if (isset($_GET['export'])) {
+  $kind = $_GET['export'] === 'events' ? 'events' : 'rounds';
+  $name = "hockey-$device-" . ($kind === 'events' ? 'events' : 'rounds') . '-' . date('Ymd-Hi') . '.csv';
+  header('Content-Type: text/csv; charset=utf-8');
+  header('Content-Disposition: attachment; filename="' . $name . '"');
+  $out = fopen('php://output', 'w');
+  fwrite($out, "\xEF\xBB\xBF");                       // BOM ให้ Excel อ่านภาษาไทยถูก
+  if ($kind === 'rounds') {
+    fputcsv($out, ['รอบที่', 'จำนวนลูก', 'วันที่', 'เวลาเริ่ม', 'เวลาจบ', 'ใช้เวลา (นาที)', 'ลูกต่อนาที', 'สถานะ']);
+    $rows = array_reverse(sessions($pdo, $device, 100000));   // เรียงจากรอบแรก
+    foreach ($rows as $r) {
+      $rate = $r['minutes'] > 0 ? round($r['balls'] / $r['minutes'], 2) : '';
+      fputcsv($out, [$r['round'], $r['balls'], substr($r['started'], 0, 10), substr($r['started'], 11, 8),
+                     $r['ended'] ? substr($r['ended'], 11, 8) : '', $r['minutes'], $rate, $r['ended'] ? 'จบแล้ว' : 'กำลังเก็บ']);
+    }
+  } else {
+    fputcsv($out, ['ลำดับ', 'วันที่', 'เวลา', 'เหตุการณ์', 'จำนวน', 'จาก']);
+    $st = $pdo->prepare("SELECT id, to_char(created_at AT TIME ZONE 'Asia/Bangkok', " . TF . ") AS t, event, amount, source
+                         FROM ball_events WHERE device_id = ? ORDER BY id");
+    $st->execute([$device]);
+    $i = 0;
+    while ($e = $st->fetch()) {
+      fputcsv($out, [++$i, substr($e['t'], 0, 10), substr($e['t'], 11, 8),
+                     $e['event'] === 'ball' ? 'ลูกผ่านเซ็นเซอร์' : 'จบรอบ / รีเซ็ต', $e['event'] === 'ball' ? $e['amount'] : '',
+                     $e['source'] === 'web' ? 'หน้าเว็บ' : 'รถ']);
+    }
+  }
+  fclose($out);
   exit;
 }
 
