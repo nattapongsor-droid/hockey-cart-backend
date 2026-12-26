@@ -78,6 +78,8 @@
   .clear { font: inherit; font-size: 14px; background: #fff; border: 0; border-radius: 99px; padding: 9px 16px; margin-bottom: 14px; cursor: pointer; color: var(--soft); min-height: 40px; display: inline-flex; align-items: center; gap: 6px; }
   .clear:disabled { opacity: .45; cursor: default; }
   .clear.red { color: var(--warn); }
+  .dl { display: flex; gap: 10px; margin: 12px 0 0; }
+  .dl a { flex: 1; text-decoration: none; justify-content: center; margin: 0; color: var(--ink, #1d1d1d); }
   .modal input { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 14px 16px; border: 1px solid #d5d8d2; border-radius: 16px; background: #fff; margin-top: 6px; }
   .dark.danger { background: var(--warn); }
   .dark:disabled { opacity: .4; cursor: default; }
@@ -140,6 +142,10 @@
     </button>
   </div>
   <div class="list" id="rounds"><div class="empty">ยังไม่มีข้อมูล</div></div>
+  <div class="dl">
+    <a class="clear" id="dlRounds" href="#"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>สรุปรอบ (Excel)</a>
+    <a class="clear" id="dlEvents" href="#"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>เหตุการณ์ (Excel)</a>
+  </div>
 
   <div class="sec">
     <h2><span class="gray">ล่าสุด</span><br>เหตุการณ์จากรถ</h2>
@@ -364,6 +370,8 @@ $('wInput').addEventListener('keydown', e => { if (e.key === 'Enter') wipeAll();
 $('wCancel').addEventListener('click', closeWipe);
 $('wOk').addEventListener('click', wipeAll);
 $('wipeBg').addEventListener('click', e => { if (e.target === $('wipeBg')) closeWipe(); });
+$('dlRounds').href = 'api.php?device=' + encodeURIComponent(DEVICE) + '&export=rounds';
+$('dlEvents').href = 'api.php?device=' + encodeURIComponent(DEVICE) + '&export=events';
 $('btnClear').addEventListener('click', () => { $('cErr').textContent = ''; $('clearBg').style.display = 'flex'; $('cOk').focus(); });
 $('cCancel').addEventListener('click', () => { $('clearBg').style.display = 'none'; });
 $('cOk').addEventListener('click', clearEvents);
