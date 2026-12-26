@@ -4,6 +4,7 @@
 // POST device, action=ball|reset, amount, key, source=cart|web
 //      -> บันทึกเหตุการณ์ ข้อมูลจากรถต้องมี key ตรงกับ API_KEY ที่ตั้งใน Render
 //         ส่วนการจบรอบจากหน้าเว็บ (action=reset, source=web) กดได้โดยไม่ต้องใช้รหัส
+// GET  ?device=cart01&full=1 -> ทุกรอบและทุกเหตุการณ์ (ใช้ในหน้า table.html)
 // GET  ?device=cart01&export=rounds|events -> ดาวน์โหลดไฟล์ CSV (เปิดใน Excel ได้)
 // POST device, action=wipe, source=web   -> ลบประวัติทั้งหมด (ไม่ต้องใช้ key)
 // POST device, action=compact, source=web
@@ -121,6 +122,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   $st = $pdo->prepare('INSERT INTO ball_events (device_id, event, amount, source) VALUES (?, ?, ?, ?)');
   $st->execute([$device, $action, $action === 'ball' ? $amount : 0, $source]);
   echo json_encode(['ok' => true, 'total' => current_total($pdo, $device), 'ended_round' => $ended], JSON_UNESCAPED_UNICODE);
+  exit;
+}
+
+// ===== ข้อมูลทั้งหมดสำหรับหน้าตาราง (table.html) =====
+if (isset($_GET['full'])) {
+  $st = $pdo->prepare("SELECT to_char(created_at AT TIME ZONE 'Asia/Bangkok', " . TF . ") AS t, event, amount, source
+                       FROM ball_events WHERE device_id = ? ORDER BY id");
+  $st->execute([$device]);
+  echo json_encode(['device' => $device, 'rounds' => array_reverse(sessions($pdo, $device, 100000)), 'events' => $st->fetchAll()],
+                   JSON_UNESCAPED_UNICODE);
   exit;
 }
 
